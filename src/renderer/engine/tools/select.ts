@@ -174,6 +174,10 @@ export class SelectTool implements Tool {
     this.setSelection(this.ctx.scene.all());
   }
 
+  select(items: Item[]): void {
+    this.setSelection([...items]);
+  }
+
   clearSelection(): void {
     this.setSelection([]);
   }

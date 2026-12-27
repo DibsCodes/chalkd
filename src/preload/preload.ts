@@ -50,6 +50,7 @@ const api = {
       ipcRenderer.invoke('clipboard:has-image'),
     clipboardImage: (): Promise<ImportFile | null> =>
       ipcRenderer.invoke('clipboard:read-image'),
+    clearClipboard: (): Promise<void> => ipcRenderer.invoke('clipboard:clear'),
   },
   export: {
     /** Asks where to save; resolves to where it went (for display), or null if cancelled. */

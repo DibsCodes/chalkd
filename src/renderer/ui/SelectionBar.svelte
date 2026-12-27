@@ -20,6 +20,16 @@
 {#if pos && board.selection}
   <div class="bar" style:left="{pos.left}px" style:top="{pos.top}px" role="toolbar" aria-label="Selection">
     <span class="count">{board.selection.count} selected</span>
+    <button type="button" onclick={() => board.copySelection()}>
+      <Icon name="copy" size={20} />
+      Copy
+    </button>
+    {#if board.hasCopy}
+      <button type="button" onclick={() => board.pasteCopy()}>
+        <Icon name="clipboard" size={20} />
+        Paste
+      </button>
+    {/if}
     <button type="button" class="delete" onclick={() => board.deleteSelection()}>
       <Icon name="trash" size={20} />
       Delete
@@ -49,7 +59,7 @@
     font-weight: 500;
     padding-right: 4px;
   }
-  .delete {
+  button {
     display: flex;
     align-items: center;
     gap: 8px;
@@ -58,11 +68,14 @@
     border: 0;
     border-radius: 20px;
     background: none;
-    color: var(--danger);
+    color: var(--fg);
     font: inherit;
     font-weight: 600;
   }
-  .delete:active {
+  button:active {
     background: var(--hover);
+  }
+  .delete {
+    color: var(--danger);
   }
 </style>

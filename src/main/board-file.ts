@@ -198,7 +198,12 @@ function itemToRow(item: Item) {
       b.maxY,
       item.x,
       item.y,
-      JSON.stringify({ asset: item.asset, w: item.w, h: item.h }),
+      JSON.stringify({
+        asset: item.asset,
+        w: item.w,
+        h: item.h,
+        ...(item.page && { page: item.page }),
+      }),
       NO_POINTS,
     ] as const;
   }
@@ -235,6 +240,7 @@ function rowToItem(row: ItemRow): Item {
       asset: string;
       w: number;
       h: number;
+      page?: { w: number; h: number };
     };
     return {
       id: row.id,
@@ -245,6 +251,7 @@ function rowToItem(row: ItemRow): Item {
       y: row.origin_y,
       w: style.w,
       h: style.h,
+      ...(style.page && { page: style.page }),
       bounds,
     };
   }

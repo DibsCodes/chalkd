@@ -190,7 +190,9 @@
       e.preventDefault();
       return;
     }
-    if (key === 'v') void board.paste();
+    if (key === 'c' && board.hasSelection) board.copySelection();
+    else if (key === 'x' && board.hasSelection) board.copySelection(true);
+    else if (key === 'v') void board.paste();
     else if (key === 'a' && settings.value.tool.type === 'select') board.selectAll();
     else if (key === 'z' && e.shiftKey) editor?.redo();
     else if (key === 'z') editor?.undo();
@@ -298,6 +300,7 @@
       onclose={() => (popover = null)}
     >
       <ImportMenu
+        hasCopy={board.hasCopy}
         onfile={importFromFile}
         onpaste={() => {
           popover = null;

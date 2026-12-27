@@ -7,16 +7,21 @@ import {
   type Bounds,
   type ExportOptions,
   type ImportFile,
+  type Item,
   type PrintJob,
 } from '../../shared/types';
 import { Autosave } from '../board/autosave';
 import {
   contentArea,
+  importedPages,
+  pagesArea,
+  pageCandidates,
   pdfHtml,
   renderPng,
   type ExportSource,
 } from '../board/export';
 import { AssetStore } from '../engine/assets';
+import { copyItems, pasteClip, type Clip } from '../engine/clipboard';
 import { importFiles } from '../board/import';
 import { Editor } from '../engine/editor';
 import { EraserTool } from '../engine/tools/eraser';
@@ -24,6 +29,7 @@ import { PenTool } from '../engine/tools/pen';
 import { SelectTool } from '../engine/tools/select';
 import type { Tool } from '../engine/tools/tool';
 import { errorMessage, hideToast, showToast } from '../ui/toast';
+import { settings } from './settings.svelte';
 
 /** The open board: owns the editor and its autosave, and exposes UI state. */
 class BoardController {
@@ -44,7 +50,12 @@ class BoardController {
     h: number;
   } | null>(null);
   importing = $state(false);
+  /** Whether there's a copied selection to paste. */
+  hasCopy = $state(false);
 
+  private clip: Clip | null = null;
+  /** Pasted items to select once the select tool is built. */
+  private pasted: Item[] | null = null;
   private autosave: Autosave | null = null;
   private selectTool: SelectTool | null = null;
 
@@ -118,11 +129,45 @@ class BoardController {
     editor.setTool(tool);
     this.selectTool = tool instanceof SelectTool ? tool : null;
     this.selectTool?.onChange(() => this.updateSelection());
+    if (this.selectTool && this.pasted) this.selectTool.select(this.pasted);
+    this.pasted = null;
     this.updateSelection();
   }
 
   deleteSelection(): void {
     this.selectTool?.deleteSelection();
+  }
+
+  /** Copy the selection, to paste on this board or another. */
+  copySelection(cut = false): void {
+    const tool = this.selectTool;
+    const clip = tool && copyItems(this.editor!, tool.selected, cut);
+    if (!clip) return;
+    this.clip = clip;
+    this.hasCopy = true;
+    // Copying replaces what's on the clipboard, so Ctrl+V pastes whichever
+    // came last: this, or a picture copied in another app.
+    void window.chalkd.import.clearClipboard();
+    if (cut) tool.deleteSelection();
+  }
+
+  /** Paste the copied selection. */
+  pasteCopy(): void {
+    const editor = this.editor;
+    if (!editor || !this.clip || editor.input.busy) return;
+    this.selectPasted(pasteClip(editor, this.clip));
+  }
+
+  /** Select what was just pasted, switching to the select tool, so it can be moved. */
+  private selectPasted(items: Item[]): void {
+    if (!items.length) return;
+    if (this.selectTool) {
+      this.selectTool.select(items);
+    } else {
+      // The tool is rebuilt from settings; `applySettings` selects these.
+      this.pasted = items;
+      settings.selectTool({ type: 'select' });
+    }
   }
 
   selectAll(): void {
@@ -137,21 +182,23 @@ class BoardController {
     return (this.selectTool?.selected.length ?? 0) > 0;
   }
 
-  /** Place pictures and PDF pages on the board. */
-  async import(files: ImportFile[]): Promise<void> {
+  /** Place pictures and PDF pages on the board. Resolves to what was placed. */
+  async import(files: ImportFile[]): Promise<Item[]> {
     const editor = this.editor;
-    if (!editor || !files.length || this.importing) return;
+    if (!editor || !files.length || this.importing) return [];
     this.importing = true;
     try {
       const placed = await importFiles(editor, files, (m) =>
         showToast(m, 'import-progress'),
       );
-      if (!placed)
+      if (!placed.length)
         showToast(
           'Chalkd can import pictures (PNG, JPEG, WebP, GIF, SVG) and PDFs.',
         );
+      return placed;
     } catch (err) {
       showToast(`Couldn't import that: ${errorMessage(err)}`);
+      return [];
     } finally {
       hideToast('import-progress');
       this.importing = false;
@@ -164,23 +211,28 @@ class BoardController {
    */
   async exportSource(path: string | null): Promise<ExportSource> {
     const editor = this.editor!;
+    let src: ExportSource;
     if (path === null || path === this.path) {
-      return {
+      src = {
         name: this.name,
         items: editor.scene.all(),
         assets: editor.assets,
         background: editor.background,
       };
+    } else {
+      const data = await window.chalkd.board.read(path);
+      const assets = new AssetStore();
+      assets.load(data.assets);
+      src = {
+        name: data.name,
+        items: data.items,
+        assets,
+        background: data.meta.background,
+      };
     }
-    const data = await window.chalkd.board.read(path);
-    const assets = new AssetStore();
-    assets.load(data.assets);
-    return {
-      name: data.name,
-      items: data.items,
-      assets,
-      background: data.meta.background,
-    };
+    // Decoded so PDF pages imported before pages were marked are recognized.
+    await src.assets.decode(pageCandidates(src.items, src.assets));
+    return src;
   }
 
   /** The region an export covers, or null if there's nothing to export. */
@@ -191,6 +243,9 @@ class BoardController {
   ): Bounds | null {
     if (opts.format === 'png' && opts.area === 'view' && isOpenBoard) {
       return this.editor!.renderer.viewBounds();
+    }
+    if (opts.format === 'pdf' && opts.layout === 'imported') {
+      return pagesArea(importedPages(src.items, src.assets));
     }
     return contentArea(src.items);
   }
@@ -230,10 +285,11 @@ class BoardController {
     ]);
   }
 
-  /** Paste the picture on the clipboard, if there is one. */
+  /** Paste the picture on the clipboard, or else the copied selection. */
   async paste(): Promise<void> {
     const file = await window.chalkd.import.clipboardImage();
-    if (file) await this.import([file]);
+    if (file) this.selectPasted(await this.import([file]));
+    else if (this.clip) this.pasteCopy();
     else showToast('There’s no picture on the clipboard to paste.');
   }
 

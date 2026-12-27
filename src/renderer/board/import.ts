@@ -22,17 +22,19 @@ interface Prepared {
   height: number;
   /** PDF pages keep their real size; pictures are fitted to the view. */
   fitToView: boolean;
+  /** A PDF page (exported back at its paper size). */
+  isPage?: boolean;
 }
 
 /**
  * Put images and PDF pages on the board, stacked top to bottom from the
- * middle of the view, as one undoable step. Returns how many were placed.
+ * middle of the view, as one undoable step. Returns what was placed.
  */
 export async function importFiles(
   editor: Editor,
   files: ImportFile[],
   onProgress?: (message: string) => void,
-): Promise<number> {
+): Promise<ImageItem[]> {
   const prepared: Prepared[] = [];
   for (const file of files) {
     if (file.mime === 'application/pdf') {
@@ -41,7 +43,7 @@ export async function importFiles(
       prepared.push(await prepareImage(file));
     }
   }
-  if (!prepared.length) return 0;
+  if (!prepared.length) return [];
 
   const view = editor.renderer.viewBounds();
   const viewW = view.maxX - view.minX;
@@ -62,16 +64,16 @@ export async function importFiles(
     // The first item is centered in the view; the rest follow below it.
     y ??= (view.minY + view.maxY) / 2 - h / 2;
     editor.assets.add(p.asset);
-    items.push(
-      createImage(
-        p.asset.hash,
-        centerX - w / 2,
-        y,
-        w,
-        h,
-        editor.scene.allocZ(),
-      ),
+    const item = createImage(
+      p.asset.hash,
+      centerX - w / 2,
+      y,
+      w,
+      h,
+      editor.scene.allocZ(),
     );
+    if (p.isPage) item.page = { w, h };
+    items.push(item);
     y += h + GAP;
   }
   editor.history.commit({ added: items, removed: [] });
@@ -84,7 +86,7 @@ export async function importFiles(
     all.minY >= view.minY &&
     all.maxY <= view.maxY;
   if (!fits) editor.fitBounds(items[0].bounds);
-  return items.length;
+  return items;
 }
 
 async function prepareImage(file: ImportFile): Promise<Prepared> {
@@ -191,6 +193,7 @@ async function renderPdf(
         width: viewport.width / PDF_SCALE,
         height: viewport.height / PDF_SCALE,
         fitToView: false,
+        isPage: true,
       });
     }
     return pages;

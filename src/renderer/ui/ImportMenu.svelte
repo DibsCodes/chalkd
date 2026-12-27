@@ -2,11 +2,15 @@
   import { onMount } from 'svelte';
   import Icon from './Icon.svelte';
 
-  let { onfile, onpaste }: { onfile: () => void; onpaste: () => void } = $props();
+  let {
+    hasCopy,
+    onfile,
+    onpaste,
+  }: { hasCopy: boolean; onfile: () => void; onpaste: () => void } = $props();
 
-  let canPaste = $state(false);
+  let hasImage = $state(false);
   onMount(async () => {
-    canPaste = await window.chalkd.import.clipboardHasImage();
+    hasImage = await window.chalkd.import.clipboardHasImage();
   });
 </script>
 
@@ -18,11 +22,17 @@
       <span class="hint">PNG, JPEG, WebP, GIF, SVG, or PDF</span>
     </span>
   </button>
-  <button type="button" disabled={!canPaste} onclick={onpaste}>
+  <button type="button" disabled={!hasImage && !hasCopy} onclick={onpaste}>
     <Icon name="clipboard" size={20} />
     <span>
-      <span class="title">Paste picture</span>
-      <span class="hint">{canPaste ? 'From the clipboard (Ctrl+V)' : 'Nothing to paste right now'}</span>
+      <span class="title">{hasImage || !hasCopy ? 'Paste picture' : 'Paste'}</span>
+      <span class="hint">
+        {hasImage
+          ? 'From the clipboard (Ctrl+V)'
+          : hasCopy
+            ? 'What you copied (Ctrl+V)'
+            : 'Nothing to paste right now'}
+      </span>
     </span>
   </button>
   <p class="tip">You can also drag files onto the board.</p>

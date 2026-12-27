@@ -71,6 +71,7 @@ A free, open-source (GPL-3.0) touch-first whiteboard for Linux, built for one te
 **Select**
 - Lasso around strokes and images, or tap an image.
 - Drag to move; corner handles scale proportionally; a Delete button sits on the selection.
+- Copy and Paste buttons sit on the selection too (also Ctrl+C, Ctrl+X, Ctrl+V). A paste lands a step below and right of the last one, or in the middle of the view if that's off screen, and comes out selected. A cut pastes back where it was. The copy lasts until the next one, across boards, and brings its pictures with it.
 
 **Undo/redo.** Each board has its own history, kept in memory for the session. Covers drawing, erasing, move/scale, delete, clear, and import.
 
@@ -126,8 +127,8 @@ A free, open-source (GPL-3.0) touch-first whiteboard for Linux, built for one te
 The Import button opens a popover:
 - **Image or PDF from file…**
   - Images land centered, scaled to fit about 60 % of the view.
-  - PDFs: each page is rendered with `pdf.js` at 2× and placed top to bottom with a gap, starting at the center of the view.
-- **Paste** (also Ctrl+V): drops the image currently on the clipboard.
+  - PDFs: each page is rendered with `pdf.js` at 2× and placed top to bottom with a gap, starting at the center of the view. Each page is marked as a page with its paper size (in the item's style JSON), so it can be exported back at that size.
+- **Paste** (also Ctrl+V): drops the image currently on the clipboard, or else the selection copied in Chalkd. Copying a selection clears the system clipboard, so whichever was copied last wins. Whatever is pasted comes out selected, switching to the select tool, so it can be moved straight away.
 
 Imported bytes are copied into the board file, so deleting the original later is safe. Each picture is stored once per board (keyed by its SHA-256), even if it's used several times. Pictures nothing uses any more are cleaned out when the board is opened. Photos longer than 3000 px are scaled down; SVGs are converted to ordinary pictures. pdf.js loads only when a PDF arrives, and its font and decoder files are copied into `public/pdfjs/` at install time.
 
@@ -147,6 +148,7 @@ A "Chalkd" printer (CUPS) lets any app print straight onto a board. Each printou
 The Export button (also in the drawer menu) opens a dialog:
 - **PNG:** whole board or current view, at 2×.
 - **PDF:** one page fitted to the content, or tiled across Letter or A4 pages at real size (1 board unit = 1/96 inch). Paper choice is in the export dialog itself, not Settings. Portrait or landscape is picked to use fewer pages.
+- **PDF, Imported pages** (offered only on boards with imported PDF pages): one PDF page per imported page, at its paper size, in reading order (top to bottom, then left to right). Only what's on a page is kept; stray marks around the pages are left out. A page resized on the board still exports at its paper size. Pages imported before they were marked are recognized as WebP pictures at exactly 2 pixels per board unit (unresized only). Mixed sizes use a named `@page` per size.
 - **Board background:** optional (color and pattern), so dark boards don't burn printer ink.
 - The dialog remembers your last choices and the folder you last exported to.
 
@@ -204,7 +206,6 @@ Each phase ends with something to try on the touch monitor.
 - Export a whole notebook as one PDF
 - Presenter window for an extended display
 - Z-order controls
-- Copy/duplicate selections
 - Undo history that survives restarts
 
 ## Risks to watch

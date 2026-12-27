@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import type { ExportOptions } from '../../shared/types';
-  import { tiling, type ExportSource } from '../board/export';
+  import { importedPages, tiling, type ExportSource } from '../board/export';
   import { board } from '../state/board.svelte';
   import { settings } from '../state/settings.svelte';
   import Icon from './Icon.svelte';
@@ -13,7 +13,12 @@
   let src = $state.raw<ExportSource | null>(null);
   let busy = $state(false);
   const isOpenBoard = $derived(path === null || path === board.path);
-  const opts = $derived(settings.value.export);
+  const pages = $derived(src ? importedPages(src.items, src.assets) : []);
+  // "Imported pages" is only offered on boards that have some.
+  const opts = $derived.by(() => {
+    const o = settings.value.export;
+    return o.layout === 'imported' && !pages.length ? { ...o, layout: 'fit' as const } : o;
+  });
   const area = $derived(src ? board.exportArea(src, opts, isOpenBoard) : null);
 
   onMount(async () => {
@@ -41,6 +46,16 @@
       }.`;
     }
     if (opts.layout === 'fit') return 'One page sized to fit everything on the board.';
+    if (opts.layout === 'imported') {
+      const count = `${pages.length} page${pages.length === 1 ? '' : 's'}`;
+      const inches = (v: number) => String(Math.round((v / 96) * 100) / 100);
+      const first = pages[0];
+      const same = pages.every((p) => Math.abs(p.w - first.w) < 0.5 && Math.abs(p.h - first.h) < 0.5);
+      const size = same
+        ? `${count}, ${inches(first.w)} × ${inches(first.h)} in, the size of the imported PDF`
+        : `${count}, each the size of its imported PDF page`;
+      return `${size}. Anything outside the pages is left out.`;
+    }
     const t = tiling(area, opts.paper);
     const paper = opts.paper === 'letter' ? 'Letter' : 'A4';
     return `${t.pages} ${paper} page${t.pages === 1 ? '' : 's'} (${t.landscape ? 'landscape' : 'portrait'}), at the size it appears at 100% zoom.`;
@@ -85,6 +100,9 @@
     <div class="segmented" role="radiogroup" aria-label="Layout">
       <button type="button" role="radio" aria-checked={opts.layout === 'fit'} class:on={opts.layout === 'fit'} onclick={() => set({ layout: 'fit' })}>One page</button>
       <button type="button" role="radio" aria-checked={opts.layout === 'pages'} class:on={opts.layout === 'pages'} onclick={() => set({ layout: 'pages' })}>Printable pages</button>
+      {#if pages.length}
+        <button type="button" role="radio" aria-checked={opts.layout === 'imported'} class:on={opts.layout === 'imported'} onclick={() => set({ layout: 'imported' })}>Imported pages</button>
+      {/if}
     </div>
     {#if opts.layout === 'pages'}
       <div class="field-label">Paper</div>

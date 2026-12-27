@@ -47,6 +47,7 @@ To print to Chalkd, open Settings (⚙) › Printing › **Add the Chalkd printe
 - **Print to Chalkd:** once the printer is added (the package does it; from source, run `npm run printer:install`, which asks for your password; on Windows, use Settings › Printing), every app's print dialog has a **Chalkd** printer. Printing to it opens the document as a new board, named after it, in the notebook you're working in. If Chalkd is closed, printing opens it (with the installed package; from source, a printout waits until you next start Chalkd). From source, `npm run printer:uninstall` removes the printer; uninstalling the package does it for you.
 - **Export (share icon, or Export… on a board in the drawer):**
   - PDF as one page sized to fit everything, or as printable Letter/A4 pages at real size. The orientation is chosen to use fewer pages.
+  - PDF as **Imported pages** (on boards with an imported or printed PDF): one page for each page of the PDF, the same size as the original, with your writing on it. Marks outside the pages are left out.
   - PNG of the whole board or of what's on screen, at 2×.
   - Optionally leave out the board's color and pattern (handy for dark boards). PDF ink is vector, so it stays sharp at any size.
 - **Drawer (☰):** your notebooks and boards as a tree.

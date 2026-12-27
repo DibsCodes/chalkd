@@ -44,6 +44,11 @@ export interface ImageItem {
   y: number;
   w: number;
   h: number;
+  /**
+   * Set on an imported PDF page: its paper size in board units. It stays
+   * the same when the picture is resized, so the page exports at its size.
+   */
+  page?: { w: number; h: number };
   bounds: Bounds;
 }
 
@@ -171,8 +176,11 @@ export interface ExportOptions {
   format: 'png' | 'pdf';
   /** PNG: the whole board, or just what's on screen. */
   area: 'board' | 'view';
-  /** PDF: one page fitted to the content, or printable pages at real size. */
-  layout: 'fit' | 'pages';
+  /**
+   * PDF: one page fitted to the content, printable pages at real size, or
+   * one page per imported PDF page, at that page's size.
+   */
+  layout: 'fit' | 'pages' | 'imported';
   paper: 'letter' | 'a4';
   /** Include the board's color and pattern (off = plain white). */
   background: boolean;

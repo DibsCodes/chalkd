@@ -48,6 +48,8 @@ export function registerImportIpc(): void {
     async () => (await clipboardImageType()) !== null,
   );
 
+  ipcMain.handle('clipboard:clear', () => clipboard.clear());
+
   ipcMain.handle(
     'clipboard:read-image',
     async (): Promise<ImportFile | null> => {

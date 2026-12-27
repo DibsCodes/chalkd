@@ -7,7 +7,12 @@ import type {
 import { AssetStore } from '../engine/assets';
 import { drawPattern, patternInk } from '../engine/background';
 import { drawItem } from '../engine/draw';
-import { boundsOf, compareRenderOrder, type StrokeItem } from '../engine/items';
+import {
+  boundsOf,
+  compareRenderOrder,
+  unionBounds,
+  type StrokeItem,
+} from '../engine/items';
 
 /** Everything needed to draw a board, whether or not it's the open one. */
 export interface ExportSource {
@@ -31,6 +36,15 @@ const PAPER = {
   a4: { w: (210 / 25.4) * 96, h: (297 / 25.4) * 96, css: 'A4' },
 };
 const PAGE_MARGIN = 0.5 * 96;
+/** Pixels per board unit that PDF pages were imported at (see import.ts). */
+const IMPORT_PDF_SCALE = 2;
+
+/** An imported PDF page, as it exports: its place on the board and its paper size. */
+export interface ExportPage {
+  area: Bounds;
+  w: number;
+  h: number;
+}
 
 export function contentArea(items: Item[]): Bounds | null {
   const b = boundsOf(items);
@@ -41,6 +55,53 @@ export function contentArea(items: Item[]): Bounds | null {
     maxX: b.maxX + MARGIN,
     maxY: b.maxY + MARGIN,
   };
+}
+
+/**
+ * The board's imported PDF pages, in reading order: top to bottom, then
+ * left to right.
+ *
+ * Pages imported before Chalkd marked them are recognized by how they were
+ * made: a WebP picture with exactly 2 pixels per board unit. That needs the
+ * picture decoded, so `await assets.decode(...)` unmarked WebP pictures
+ * first (see `pageCandidates`).
+ */
+export function importedPages(items: Item[], assets: AssetStore): ExportPage[] {
+  const pages: ExportPage[] = [];
+  for (const item of items) {
+    if (item.type !== 'image') continue;
+    let size = item.page;
+    if (!size && assets.get(item.asset)?.mime === 'image/webp') {
+      const b = assets.bitmap(item.asset);
+      const k = IMPORT_PDF_SCALE;
+      if (
+        b &&
+        Math.abs(b.width - item.w * k) < 1 &&
+        Math.abs(b.height - item.h * k) < 1
+      )
+        size = { w: item.w, h: item.h };
+    }
+    if (size) pages.push({ area: item.bounds, w: size.w, h: size.h });
+  }
+  return pages.sort(
+    (a, b) => a.area.minY - b.area.minY || a.area.minX - b.area.minX,
+  );
+}
+
+/** Pictures that might be pages imported before pages were marked. */
+export function pageCandidates(items: Item[], assets: AssetStore): string[] {
+  return items.flatMap((i) =>
+    i.type === 'image' && !i.page && assets.get(i.asset)?.mime === 'image/webp'
+      ? [i.asset]
+      : [],
+  );
+}
+
+/** The region covering all the pages. */
+export function pagesArea(pages: ExportPage[]): Bounds | null {
+  let b: Bounds | null = null;
+  for (const p of pages) b = unionBounds(b, p.area);
+  return b;
 }
 
 // ---------- PNG ----------
@@ -95,6 +156,27 @@ export function pdfHtml(
   const board = boardSvg(src, area, opts.background);
   const w = area.maxX - area.minX;
   const h = area.maxY - area.minY;
+
+  if (opts.layout === 'imported') {
+    // One page per imported PDF page, at its paper size; ink off the pages
+    // is left out. A named @page per size, so mixed PDFs keep each size.
+    const sizes = new Map<string, string>();
+    const pages = importedPages(src.items, src.assets).map((p) => {
+      const key = `${n(p.w)}px ${n(p.h)}px`;
+      if (!sizes.has(key)) sizes.set(key, `p${sizes.size}`);
+      const a = p.area;
+      return `<div class="page" style="page: ${sizes.get(key)}; width: ${n(p.w)}px; height: ${n(p.h)}px"><svg width="${n(p.w)}" height="${n(p.h)}" viewBox="${n(a.minX)} ${n(a.minY)} ${n(a.maxX - a.minX)} ${n(a.maxY - a.minY)}" preserveAspectRatio="none"><use href="#board"/></svg></div>`;
+    });
+    const css = [...sizes].map(
+      ([size, name]) => `@page ${name} { size: ${size}; margin: 0 }`,
+    );
+    return page(
+      `${css.join('\n')}
+     .page { break-after: page; overflow: hidden }
+     .page:last-child { break-after: auto }`,
+      `<svg width="0" height="0" style="position:absolute"><defs><g id="board">${board}</g></defs></svg>${pages.join('')}`,
+    );
+  }
 
   if (opts.layout === 'fit') {
     // One page the size of the content (shrunk if it's beyond what PDF allows).

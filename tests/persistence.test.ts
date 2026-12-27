@@ -122,6 +122,21 @@ describe('BoardFile images', () => {
     file.close();
   });
 
+  it('keeps an imported PDF page’s paper size', () => {
+    const p = path.join(dir, 'page.chalkd');
+    const page = {
+      ...createImage('hash1', 0, 0, 408, 528, 1),
+      page: { w: 816, h: 1056 },
+    };
+    let file = BoardFile.open(p);
+    file.write({ upserts: [page], deletes: [], assets: [png(1)] });
+    file.close();
+
+    file = BoardFile.open(p);
+    expect(file.read().items).toEqual([page]);
+    file.close();
+  });
+
   it('garbage-collects image data no item uses', async () => {
     const p = path.join(dir, 'gc.chalkd');
     const file = BoardFile.open(p);
