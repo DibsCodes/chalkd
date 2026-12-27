@@ -1,8 +1,8 @@
 name: Build
 
 # Tests on Linux and Windows for every push and pull request. Publishing a
-# GitHub release also builds the Windows installer and attaches it (the Arch
-# package is still built with packaging/arch/PKGBUILD).
+# GitHub release also builds the Windows installer, tries it, and attaches it
+# (the Arch package is still built with packaging/arch/PKGBUILD).
 on:
   push:
     branches: [main]
@@ -52,6 +52,25 @@ jobs:
           path: |
             out/make/squirrel.windows/x64/*Setup.exe
             out/make/zip/win32/x64/*.zip
+      # Installs it, upgrades from the last release, and uninstalls it.
+      - name: Try the installer
+        shell: bash
+        timeout-minutes: 10
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(node -p "require('./package.json').version")
+          previous=$(gh release list --exclude-drafts --exclude-pre-releases --json tagName \
+            --jq "[.[].tagName | select(. != \"v$version\")][0]")
+          gh release download "$previous" --pattern '*-Setup.exe' --dir out/previous
+          node scripts/test-installer.mjs \
+            out/make/squirrel.windows/x64/*-Setup.exe out/previous/*-Setup.exe
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: installer-test
+          path: out/installer-test
+          if-no-files-found: ignore
       - name: Attach to the release
         if: github.event_name == 'release'
         shell: bash

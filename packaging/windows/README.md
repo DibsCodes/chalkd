@@ -20,7 +20,10 @@ This writes:
   The printer and Send to need the installer.
 
 CI (`.github/workflows/build.yml`) builds both and attaches them to each
-GitHub release.
+GitHub release. Before that it tries the installer with
+`scripts/test-installer.mjs`: a fresh install, an upgrade from the previous
+release, using the installed app, and uninstalling. The run's
+`installer-test` artifact has the screenshots.
 
 After changing the icons in `packaging/icons`, run `npm run icons:ico` to
 rebuild `chalkd.ico`.
