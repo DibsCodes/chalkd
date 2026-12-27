@@ -19,8 +19,8 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
-  readdirSync,
   readFileSync,
+  renameSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
@@ -229,17 +229,18 @@ async function tryFeatures(app, label) {
     'Ctrl+C and Ctrl+V copied the pages',
   );
 
-  const before = new Set(readdirSync(outDir));
+  // Every start of Chalkd names its first export the same.
+  const exported = path.join(outDir, 'Worksheet-1.pdf');
   await app.click('Export');
   await app.click('PDF');
   await app.click('Imported pages');
   await app.shot(`${label}-export`);
   await app.click('Export…');
-  const file = await until('the exported PDF', () =>
-    readdirSync(outDir).find((f) => f.endsWith('.pdf') && !before.has(f)),
-  );
+  await until('the exported PDF', () => existsSync(exported));
   await sleep(500);
-  const pdf = readFileSync(path.join(outDir, file), 'latin1');
+  const kept = path.join(outDir, `${label}.pdf`);
+  renameSync(exported, kept);
+  const pdf = readFileSync(kept, 'latin1');
   const sizes = [...pdf.matchAll(/\/MediaBox\s*\[0 0 ([\d.]+) ([\d.]+)\]/g)]
     .map((m) => `${Math.round(m[1])}x${Math.round(m[2])}`)
     .sort();
