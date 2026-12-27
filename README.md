@@ -8,10 +8,10 @@ See [PLAN.md](PLAN.md) for the design and build phases.
 
 ## Install
 
-On Arch Linux or Omarchy, download `chalkd-1.3.0-1-x86_64.pkg.tar.zst` from the [latest release](https://github.com/DibsCodes/chalkd/releases/latest) and install it:
+On Arch Linux or Omarchy, download `chalkd-1.4.0-1-x86_64.pkg.tar.zst` from the [latest release](https://github.com/DibsCodes/chalkd/releases/latest) and install it:
 
 ```sh
-sudo pacman -U chalkd-1.3.0-1-x86_64.pkg.tar.zst
+sudo pacman -U chalkd-1.4.0-1-x86_64.pkg.tar.zst
 ```
 
 Chalkd then shows up in the app launcher. The install also adds the **Chalkd** printer, installing and turning on CUPS (the printing service) if needed. If you added the printer from a source checkout before, run `npm run printer:uninstall` first, or pacman will refuse to overwrite its files.
@@ -42,7 +42,7 @@ To print to Chalkd, open Settings (⚙) › Printing › **Add the Chalkd printe
 - **Select (lasso icon):**
   - Draw a loop around things, or tap one, to select.
   - Drag the selection to move it; drag a corner to resize it.
-  - **Delete** sits above the selection (or press Delete).
+  - **Copy**, **Paste** and **Delete** sit above the selection (or press Ctrl+C, Ctrl+V or Delete). You can paste onto another board too.
 - **Import (picture icon):** pictures (PNG, JPEG, WebP, GIF, SVG) and PDFs from a file. PDF pages are placed top to bottom, ready to write on. You can also paste a picture (Ctrl+V) or drag files onto the board. Pictures sit underneath ink and highlighter.
 - **Print to Chalkd:** once the printer is added (the package does it; from source, run `npm run printer:install`, which asks for your password; on Windows, use Settings › Printing), every app's print dialog has a **Chalkd** printer. Printing to it opens the document as a new board, named after it, in the notebook you're working in. If Chalkd is closed, printing opens it (with the installed package; from source, a printout waits until you next start Chalkd). From source, `npm run printer:uninstall` removes the printer; uninstalling the package does it for you.
 - **Export (share icon, or Export… on a board in the drawer):**
@@ -79,7 +79,8 @@ At a desk: the mouse draws, the middle button or scroll wheel pans, and Ctrl+scr
 | Ctrl+Shift+Z or Ctrl+Y | Redo |
 | Ctrl+0 | Zoom to 100% |
 | Ctrl+1 | Fit content |
-| Ctrl+V | Paste a picture |
+| Ctrl+C / Ctrl+X | Copy / cut the selection |
+| Ctrl+V | Paste a picture, or what you copied |
 | Ctrl+A | Select everything (Select tool) |
 | Delete | Delete the selection |
 | Ctrl+Shift+D | Show render stats |
